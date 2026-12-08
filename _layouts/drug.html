@@ -50,6 +50,11 @@ layout: default
   {% endif %}
 
   <!-- 광고 (탭 위) -->
+  {% if page.listLinks and page.listLinks.size > 0 %}
+  <div class="hub-section"><h2>관련 목록</h2><div class="hub-chips">
+    {% for l in page.listLinks %}<a href="{{ l.url }}" class="hub-chip">{{ l.name }}</a>{% endfor %}
+  </div></div>
+  {% endif %}
   <div class="top-ad-bar" style="margin: 0 0 16px;">
     {% include ad.html %}
   </div>
