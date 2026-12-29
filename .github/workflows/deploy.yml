@@ -29,6 +29,9 @@ jobs:
       - name: 약 가격 비교 페이지 생성 (price/, sitemap-price-*.xml, _rawdata/drug_prices.json)
         run: python scripts/build_price_site.py
 
+      - name: 의약품 허가정보 페이지 생성 (permit/, sitemap-permit-*.xml)
+        run: python scripts/build_permit_site.py
+
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:

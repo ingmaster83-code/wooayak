@@ -17,6 +17,13 @@ plugins:
   - jekyll-sitemap
   - jekyll-seo-tag
 
+# 허가 의약품 페이지는 sitemap-permit-*.xml 에 따로 있다 (sitemap.xml 5만 개 한도)
+defaults:
+  - scope:
+      path: "permit"
+    values:
+      sitemap: false
+
 # 약 상세 페이지는 _plugins/drug_generator.rb가 생성하므로 _data 제외
 exclude:
   - Gemfile

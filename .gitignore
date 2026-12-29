@@ -12,5 +12,7 @@ _data/drugs_backup*.json
 _rawdata/prices.json
 _rawdata/cache_prices/
 price/
+permit/
+sitemap-permit-*.xml
 sitemap-price-*.xml
 _rawdata/drug_prices.json

@@ -2,7 +2,7 @@
 """약가(건강보험 급여 상한금액) 비교 페이지 생성 → wooayak/price/ (Jekyll 이 정적 파일로 복사), 사이트맵, 우아약 약 페이지 연결용 _rawdata/drug_prices.json.
 입력: _rawdata/prices.json(fetch_prices.py), _rawdata/ingredients.json(fetch_ingredients.py), _rawdata/drugs.json
 사용: python scripts/build_price_site.py   (배포 워크플로가 Jekyll 빌드 전에 실행)"""
-import sys, json, re, html, shutil, statistics, collections, pathlib, time, urllib.parse
+import sys, json, lzma, re, html, shutil, statistics, collections, pathlib, time, urllib.parse
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "_rawdata"
@@ -40,6 +40,13 @@ def split_name(full):
                 if depth == 0:
                     ingr = head[j + 1:-1]; brand = head[:j]; break
     return brand.strip() or full, ingr.strip(), spec.strip()
+
+def load_permit():
+    f = RAW / "permit.json.xz"
+    return json.loads(lzma.decompress(f.read_bytes()).decode("utf-8")) if f.exists() else []
+
+def permit_slug(r):
+    return slugify(r["name"].split("(")[0], 40) + "-" + str(r["seq"])
 
 def ymd(s): return "%s년 %d월 %d일" % (s[:4], int(s[4:6]), int(s[6:])) if s and len(s) == 8 else ""
 
@@ -123,7 +130,7 @@ def layout(path, title, desc, body, faq=None, crumbs=None, coupang=False, noinde
 <body>
 <header class="site-header"><div class="header-inner">
 <a href="/" class="site-logo"><span class="logo-icon">💊</span><span class="logo-text">이약뭐야?</span></a>
-<nav class="header-nav"><a href="/">의약품 검색</a><a href="/price/">약 가격 비교</a><a href="/identify/">알약 역검색</a><a href="https://wooahouse.com" target="_blank" rel="noopener">WooaHouse →</a></nav>
+<nav class="header-nav"><a href="/">의약품 검색</a><a href="/price/">약 가격 비교</a><a href="/permit/">허가 의약품</a><a href="/identify/">알약 역검색</a><a href="https://wooahouse.com" target="_blank" rel="noopener">WooaHouse →</a></nav>
 </div></header>
 <script src="/assets/js/wooa-sites-bar.js"></script>
 <script src="/assets/js/ad-dev-placeholder.js"></script>
@@ -211,6 +218,8 @@ def main():
     (RAW / "drug_prices.json").write_text(json.dumps(dmap, ensure_ascii=False), encoding="utf-8")
     print("우아약 연결", len(dmap))
     drug_slug = {norm_name(d["itemName"]): d["slug"] for d in drugs}
+    easy_seq = {str(d["itemSeq"]) for d in drugs}
+    permit_url = {norm_name(r["name"]): "/permit/%s/" % permit_slug(r) for r in load_permit() if r["seq"] not in easy_seq}
 
     # ── 제품 페이지 ──
     n_prod = 0
@@ -248,8 +257,10 @@ def main():
         same_m = [x for x in prods if False]
         link_yak = ""
         dk = norm_name(p["brand"])
-        if dk in drug_slug: link_yak = '<p class="lead"><a href="/drug/%s/">💊 %s 효능·용법·부작용 보기 →</a></p>' % (drug_slug[dk], esc(p["brand"]))
+        yak_url = "/drug/%s/" % drug_slug[dk] if dk in drug_slug else permit_url.get(dk)
+        if yak_url: link_yak = '<p class="lead"><a href="%s">💊 %s 효능·용법·주의사항 보기 →</a></p>' % (yak_url, esc(p["brand"]))
         typ_txt = {"전문": "의사 처방이 필요한 전문의약품입니다.", "일반": "약국에서 처방 없이 살 수 있는 일반의약품이지만 건강보험 급여 대상으로 등재돼 있습니다."}.get(p["typ"], "")
+        ing_link = '<p class="lead"><a href="/price/ingredient/%s/">%s 전체 %d개 약 가격표 보기 →</a></p>' % (g["slug"], esc(g["title"]), n) if n >= 2 else ""
         body = f"""
 <div class="page-head"><h1>{esc(p['brand'])} 가격 — 상한금액 {pt}</h1><p>{esc(p['maker'])} · {esc(p['typ'])}의약품 · {esc(g['title'])}</p></div>
 <p class="lead"><b>{esc(p['brand'])}</b>({esc(p['maker'])})의 건강보험 급여 <b>상한금액은 1{esc(unit)}당 {pt}</b>입니다{('(적용일 ' + ymd(p['date']) + ')') if p['date'] else ''}. {typ_txt} {cmp_txt}</p>
@@ -257,7 +268,7 @@ def main():
 {AD}
 <h2 class="group-title">💰 같은 성분·함량 약 가격 비교</h2>
 {peer_t}
-<p class="lead"><a href="/price/ingredient/{g['slug']}/">{esc(g['title'])} 전체 {n}개 약 가격표 보기 →</a></p>
+{ing_link}
 {link_yak}
 <h2 class="group-title">ℹ️ 상세 정보</h2>
 {table(['항목', '내용'], [['제품명', esc(p['full'])], ['제조·수입사', esc(p['maker'])], ['성분', esc(p['ingr'] or g['ingr'])], ['규격', esc(p['spec'] or '-')], ['투여경로', esc(p['route'] or '-')], ['약효 분류', esc(g['cls'] or '-')], ['급여 상한금액', pt + ' (1' + esc(unit) + ')'], ['적용일', ymd(p['date']) or '-'], ['약제 코드', esc(p['id'])]])}
@@ -268,7 +279,7 @@ def main():
                ("상한금액이란 무엇인가요?", "건강보험이 약값으로 인정하는 최고 금액입니다. 약국은 이 금액 이하로 판매·청구하며 환자는 본인부담률에 따라 일부만 냅니다.")]
         write(path, layout(path, f"{p['brand']} 가격 ({pt}) — 같은 성분 약 {n}개 비교" if n >= 2 else f"{p['brand']} 가격 ({pt}) — 건강보험 상한금액",
               f"{p['brand']}({p['maker']}) 건강보험 상한금액 1{unit}당 {pt}. 같은 성분·함량 약 {n}개 중 {rank}번째로 저렴. 제네릭 가격 비교와 대체 가능한 약.", body, faq,
-              [("홈", "/"), ("약 가격 비교", "/price/"), (g["ingr"], f"/price/ingredient/{g['slug']}/"), (p["brand"], path)], coupang=(n >= 15), noindex=(n < 2)), "0.5" if n < 15 else "0.6", sitemap=(n >= 2))
+              [("홈", "/"), ("약 가격 비교", "/price/")] + ([(g["ingr"], f"/price/ingredient/{g['slug']}/")] if n >= 2 else []) + [(p["brand"], path)], coupang=(n >= 15), noindex=(n < 2)), "0.5" if n < 15 else "0.6", sitemap=(n >= 2))
         n_prod += 1
 
     # ── 성분 페이지 ──
