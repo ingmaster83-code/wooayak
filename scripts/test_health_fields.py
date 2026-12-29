@@ -1,7 +1,8 @@
 import requests, json, sys
+from foodsafety_key import load_key
 sys.stdout.reconfigure(encoding='utf-8')
 
-key = '9fea81760dce4f86ac18'
+key = load_key()
 services = ['I2710', 'I-0040', 'I-0050', 'I0760']
 
 for sid in services:

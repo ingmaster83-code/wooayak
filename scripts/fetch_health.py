@@ -14,9 +14,11 @@ import argparse
 from pathlib import Path
 import requests
 
+from foodsafety_key import load_key
+
 sys.stdout.reconfigure(encoding='utf-8')
 
-API_KEY  = "9fea81760dce4f86ac18"
+API_KEY  = load_key()
 BASE_URL = "http://openapi.foodsafetykorea.go.kr/api"
 
 OUT_DIR  = Path(__file__).parent.parent / "_rawdata"

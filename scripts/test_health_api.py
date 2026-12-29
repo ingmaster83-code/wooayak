@@ -6,7 +6,9 @@ URL 형식: http://openapi.foodsafetykorea.go.kr/api/{key}/{service}/json/{start
 import json
 import requests
 
-API_KEY = "9fea81760dce4f86ac18"
+from foodsafety_key import load_key
+
+API_KEY = load_key()
 BASE_URL = "http://openapi.foodsafetykorea.go.kr/api"
 
 SERVICES = {
